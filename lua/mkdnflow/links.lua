@@ -924,11 +924,18 @@ M.createLink = function(args)
             end
             -- Save the text selection & format as a link
             local text = table.concat(lines)
-            local replacement = from_clipboard and M.formatLink(text, vim.fn.getreg('+'))
-                or M.formatLink(text)
-            -- If no replacement, end here
-            if not replacement then
-                return
+            -- Modified: a visual selection becomes an empty markdown link [text](),
+            -- with the cursor placed between the parentheses and insert mode entered.
+            -- The link target is filled in by the user.
+            local replacement
+            if from_clipboard then
+                replacement = M.formatLink(text, vim.fn.getreg('+'))
+                -- If no replacement, end here
+                if not replacement then
+                    return
+                end
+            else
+                replacement = { '[' .. text .. ']()' }
             end
             -- Replace the visual selection w/ the formatted link replacement
             vim.api.nvim_buf_set_text(0, start_row, start_col, end_row, end_col, replacement)
@@ -938,8 +945,13 @@ M.createLink = function(args)
                 'x',
                 true
             )
-            -- Retain original cursor position
-            vim.api.nvim_win_set_cursor(0, { row, col + 1 })
+            if from_clipboard then
+                -- Retain original cursor position
+                vim.api.nvim_win_set_cursor(0, { row, col + 1 })
+            else
+                -- Move the cursor onto the opening parenthesis and stay in normal mode
+                vim.api.nvim_win_set_cursor(0, { start_row + 1, start_col + #text + 2 })
+            end
         else
             vim.api.nvim_echo(
                 {
